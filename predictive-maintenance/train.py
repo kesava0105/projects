@@ -77,12 +77,19 @@ def train() -> dict:
     x = data[FEATURE_COLUMNS]
     y = data[TARGET_COLUMN]
 
-    x_train, x_test, y_train, y_test = train_test_split(
+    x_development, x_test, y_development, y_test = train_test_split(
         x,
         y,
         test_size=0.2,
         random_state=42,
         stratify=y,
+    )
+    x_train, x_validation, y_train, y_validation = train_test_split(
+        x_development,
+        y_development,
+        test_size=0.25,
+        random_state=43,
+        stratify=y_development,
     )
 
     models = {
@@ -101,35 +108,39 @@ def train() -> dict:
 
     results = {}
     fitted_models = {}
-    test_outputs = {}
     for name, model in models.items():
         pipeline = build_pipeline(model)
         pipeline.fit(x_train, y_train)
-        probabilities = pipeline.predict_proba(x_test)[:, 1]
-        predictions = pipeline.predict(x_test)
-        precision, recall, thresholds = precision_recall_curve(y_test, probabilities)
+        validation_probabilities = pipeline.predict_proba(x_validation)[:, 1]
+        precision, recall, thresholds = precision_recall_curve(
+            y_validation,
+            validation_probabilities,
+        )
         f1_scores = [
             2 * precision[index] * recall[index] / (precision[index] + recall[index])
             if (precision[index] + recall[index]) > 0
             else 0.0
-            for index in range(len(precision))
+            for index in range(len(thresholds))
         ]
         threshold_index = max(range(len(f1_scores)), key=f1_scores.__getitem__)
-        if threshold_index < len(thresholds):
-            threshold = float(thresholds[threshold_index])
-        else:
-            threshold = 0.5
+        threshold = float(thresholds[threshold_index])
 
         results[name] = {
-            "roc_auc": float(roc_auc_score(y_test, probabilities)),
-            "report": classification_report(y_test, predictions, output_dict=True),
+            "validation_roc_auc": float(
+                roc_auc_score(y_validation, validation_probabilities)
+            ),
             "best_f1_threshold": threshold,
         }
         fitted_models[name] = pipeline
-        test_outputs[name] = (y_test, probabilities, threshold)
 
-    best_name = max(results, key=lambda name: results[name]["roc_auc"])
+    best_name = max(
+        results,
+        key=lambda name: results[name]["validation_roc_auc"],
+    )
     best_model = fitted_models[best_name]
+    threshold = results[best_name]["best_f1_threshold"]
+    test_probabilities = best_model.predict_proba(x_test)[:, 1]
+    test_predictions = (test_probabilities >= threshold).astype(int)
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(
         {
@@ -137,23 +148,24 @@ def train() -> dict:
             "feature_columns": FEATURE_COLUMNS,
             "target_column": TARGET_COLUMN,
             "model_name": best_name,
-            "decision_threshold": results[best_name]["best_f1_threshold"],
+            "decision_threshold": threshold,
         },
         MODEL_PATH,
     )
-    y_test, probabilities, threshold = test_outputs[best_name]
-    threshold_predictions = (probabilities >= threshold).astype(int)
     final_metrics = {
         "selected_model": best_name,
-        "roc_auc": results[best_name]["roc_auc"],
+        "validation_roc_auc": results[best_name]["validation_roc_auc"],
+        "test_roc_auc": float(roc_auc_score(y_test, test_probabilities)),
         "decision_threshold": threshold,
-        "confusion_matrix": confusion_matrix(y_test, threshold_predictions).tolist(),
+        "confusion_matrix": confusion_matrix(y_test, test_predictions).tolist(),
         "classification_report": classification_report(
             y_test,
-            threshold_predictions,
+            test_predictions,
             output_dict=True,
             zero_division=0,
         ),
+        "training_rows": int(len(y_train)),
+        "validation_rows": int(len(y_validation)),
         "test_rows": int(len(y_test)),
         "dataset_rows": int(len(data)),
     }
@@ -162,6 +174,7 @@ def train() -> dict:
     results["selected_model"] = best_name
     results["model_path"] = str(MODEL_PATH)
     results["metrics_path"] = str(METRICS_PATH)
+    results["test_roc_auc"] = final_metrics["test_roc_auc"]
     return results
 
 
@@ -169,4 +182,8 @@ if __name__ == "__main__":
     training_results = train()
     print(training_results["selected_model"])
     for name in ("logistic_regression", "random_forest"):
-        print(name, f"ROC-AUC={training_results[name]['roc_auc']:.4f}")
+        print(
+            name,
+            f"validation ROC-AUC={training_results[name]['validation_roc_auc']:.4f}",
+        )
+    print(f"holdout test ROC-AUC={training_results['test_roc_auc']:.4f}")
