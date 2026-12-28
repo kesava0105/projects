@@ -19,8 +19,6 @@ class MachineReading(BaseModel):
     torque_nm: float = Field(alias="Torque [Nm]")
     tool_wear_min: float = Field(alias="Tool wear [min]")
 
-    model_config = {"populate_by_name": True}
-
     model_config = {
         "populate_by_name": True,
         "json_schema_extra": {
