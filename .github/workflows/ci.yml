@@ -1,0 +1,28 @@
+name: Portfolio Projects CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project:
+          - predictive-maintenance
+          - persona-memory-mvp
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: ${{ matrix.project }}/pyproject.toml
+      - run: python -m pip install -e ".[dev]"
+      - if: matrix.project == 'predictive-maintenance'
+        run: python train.py
+      - run: python -m pytest -q
