@@ -1,22 +1,48 @@
-# Fresher AI/ML Portfolio Projects
+# Kesava | Data Science & AI/ML Portfolio
 
-This workspace contains two deployable portfolio projects.
+[![Portfolio Projects CI](https://github.com/kesava0105/projects/actions/workflows/ci.yml/badge.svg)](https://github.com/kesava0105/projects/actions/workflows/ci.yml)
 
-## 1. Predictive Maintenance
+Hands-on projects focused on practical machine learning, reliable evaluation, and deployable APIs.
 
-[predictive-maintenance](./predictive-maintenance/)
+## Featured projects
 
-An end-to-end machine failure classifier using the UCI AI4I 2020 dataset. It compares logistic regression and random forest, tunes a decision threshold, serializes the best model, exposes FastAPI endpoints, and includes Docker and CI configuration.
+| Project | What it demonstrates | Stack |
+|---|---|---|
+| [Predictive Maintenance](./predictive-maintenance/) | Imbalanced failure classification, validation-based model selection and threshold tuning, holdout evaluation, and a prediction API | Python, pandas, scikit-learn, FastAPI |
+| [Personal Memory Graph](./persona-memory-mvp/) | Local-first memory storage, TF-IDF retrieval, entity relationships, and graph-assisted ranking | Python, scikit-learn, NetworkX, SQLite, FastAPI |
 
-## 2. Personal Memory Graph
+## Predictive maintenance: holdout results
 
-[persona-memory-mvp](./persona-memory-mvp/)
+The best model was selected using validation ROC-AUC. The decision threshold was selected on the validation split, then evaluated once on a separate test split.
 
-A local-first graph-vector memory system combining TF-IDF retrieval, entity extraction, NetworkX graph expansion, and SQLite persistence. It includes FastAPI endpoints, Docker, tests, and CI.
+| Holdout test metric | Result |
+|---|---:|
+| ROC-AUC | **0.9628** |
+| Failure precision | **57.3%** |
+| Failure recall | **75.0%** |
+| Failure F1 | **65.0%** |
 
-## Recommended interview path
+The UCI AI4I 2020 dataset contains 10,000 records. The fixed, stratified split uses 6,000 training rows, 2,000 validation rows, and 2,000 test rows; the test set contains 68 failure cases. Because failures are uncommon, accuracy alone is not a useful summary. See the [full metrics](./predictive-maintenance/models/metrics.json) and [evaluation notes](./predictive-maintenance/README.md).
 
-1. Start with the predictive maintenance architecture and measured model trade-offs.
-2. Demonstrate the live prediction API and the tuned decision threshold.
-3. Explain graph-vector retrieval and entity expansion in the memory project.
-4. Use Docker and CI files to discuss reproducibility and deployment.
+## Quick start
+
+Open a project folder before installing its dependencies:
+
+```powershell
+cd predictive-maintenance
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+python train.py
+python -m uvicorn app:app --reload
+```
+
+For the memory prototype, use its [setup instructions](./persona-memory-mvp/README.md). Each project has its own dependencies, API docs, Dockerfile, and tests.
+
+## Repository checks
+
+GitHub Actions runs the training and test suite for predictive maintenance and the tests for the memory prototype on pushes and pull requests.
+
+## Scope and limitations
+
+These are portfolio prototypes, not production decision systems. Predictive maintenance uses a synthetic benchmark dataset and has not been validated against live factory data. The memory project uses lightweight TF-IDF and heuristic entity extraction; it is not an LLM-based memory product and should not receive sensitive personal data.
